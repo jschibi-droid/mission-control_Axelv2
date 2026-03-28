@@ -131,14 +131,18 @@ export interface MemoryFileInfo {
 
 /**
  * Recursively scan a directory for markdown/text files, skipping symlinks.
- * Caps at 2000 files to prevent runaway scans.
+ * Caps at 5000 files to prevent runaway scans.
  */
 export async function scanMemoryFiles(
   baseDir: string,
-  opts?: { extensions?: string[]; maxFiles?: number }
+  opts?: { extensions?: string[]; maxFiles?: number; excludeDirs?: string[] }
 ): Promise<MemoryFileInfo[]> {
   const extensions = opts?.extensions ?? ['.md', '.txt']
-  const maxFiles = opts?.maxFiles ?? 2000
+  const maxFiles = opts?.maxFiles ?? 5000
+  const excludeDirs = new Set(opts?.excludeDirs ?? [
+    '.git', '.obsidian', 'node_modules', '.next', '.brv', '.vscode',
+    '.agent', '.agents', '.github', '.openclaw', 'tmp', 'logs',
+  ])
   const results: MemoryFileInfo[] = []
 
   async function walk(dir: string) {
@@ -154,6 +158,7 @@ export async function scanMemoryFiles(
       if (entry.isSymbolicLink()) continue
       const fullPath = join(dir, entry.name)
       if (entry.isDirectory()) {
+        if (excludeDirs.has(entry.name)) continue
         await walk(fullPath)
       } else if (entry.isFile() && extensions.includes(extname(entry.name).toLowerCase())) {
         try {
